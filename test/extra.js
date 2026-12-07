@@ -26,7 +26,7 @@ ok(/Изменились цены закупки/.test(dm) && /Молоко/.tes
 ok(/Капучино/.test(dm), 'в сигнале — какие позиции подорожали');
 o = await send('/prices молоко', P);
 ok(/Дешевле всего сейчас: <b>Макро<\/b>/.test(o), '/prices: где дешевле');
-o = await send('/prices', P);
+o = await send('/prices все', P);
 ok(/Лимон/.test(o) && /Макро/.test(o), '/prices: список лучших цен');
 
 // 6. склады цехов
@@ -87,7 +87,7 @@ const fake = { chat: { id: 7, type: 'private' }, from: { id: 7 } };
 let b3 = sent.length; await thursdayReminder(fake, 'morning');
 let th = sent.slice(b3).map(x => x.text).join('\n');
 ok(/ЧЕТВЕРГ|СЕГОДНЯ ЧЕТВЕРГ/.test(th) && /Закупка на 7 дней/.test(th), 'четверг: напоминание + список заказа');
-o = await send('/supplier', P);
+o = await send('/supplier все', P);
 ok(/Coca-Cola/.test(o) && /Чорток/.test(o), '/supplier: кола и Чорток по умолчанию');
 o = await send('/supplier Нестле: Сливки 10%, Молоко', P);
 ok(/Нестле: Сливки 10%, Молоко/.test(o), '/supplier: привязка');

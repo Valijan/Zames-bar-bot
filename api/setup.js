@@ -19,12 +19,22 @@ export default async function handler(req, res) {
     secret_token: process.env.WEBHOOK_SECRET || undefined,
     allowed_updates: ['message'], drop_pending_updates: true,
   });
-  const cmds = await post('setMyCommands', { commands: [
+  const list = [
+    ['problems', 'Что бот не понял'], ['fix', 'Исправить: /fix 3 = Молоко'], ['skip', 'Убрать из /problems'], ['log', 'Последние записи'],
     ['day', 'Отчёт за день'], ['month', 'Продажи за месяц'], ['order', 'Что заказать'], ['supplier', 'Фирмы и их продукты'], ['prices', 'Цены поставщиков'], ['calc', 'Цена новой позиции'], ['dept', 'Склады цехов'], ['shifts', 'Смены и недостачи'], ['shift', 'Кто на смене'], ['sheet', 'Google Таблица'], ['import', 'Загрузить старые сообщения'], ['del', 'Удалить записи по номерам из /log'], ['trash', 'Удалённые записи'], ['restore', 'Вернуть удалённую запись'], ['pack', 'Фасовка: /pack Молоко 1 л'], ['reset', 'Начать учёт с нуля'], ['stock', 'Остатки'], ['report', 'Отчёт: /report 16.11-20.11'], ['foodcost', 'Фудкост по позициям'],
     ['tk', 'Техкарта: /tk ассам'], ['done', 'Внести продажи из фото'], ['cancel', 'Сбросить черновик продаж'],
     ['price', 'Цена: /price Молоко 1 л 12000'], ['alias', 'Синоним продукта'], ['undo', 'Отменить мою последнюю операцию'],
     ['topic', 'Назначить тип теме'], ['id', 'id чата'], ['help', 'Как пользоваться'],
-  ].map(([command, description]) => ({ command, description })) });
+  ].map(([command, description]) => ({ command, description }));
+  // Скрытый режим: в группах меню «/» пустое (участники не видят команд бота), в личке — полное,
+  // а владельцу в рабочей группе — тоже полное (видит только он).
+  await post('deleteMyCommands', {});
+  await post('deleteMyCommands', { scope: { type: 'all_group_chats' } });
+  const cmds = await post('setMyCommands', { commands: list, scope: { type: 'all_private_chats' } });
+  const owner = await redis('GET', 'owner').catch(() => null);
+  const groups = (process.env.ALLOWED_CHATS || '').split(',').map(x => x.trim()).filter(x => x.startsWith('-'));
+  const ownerMenu = [];
+  for (const g of groups) if (owner) ownerMenu.push((await post('setMyCommands', { commands: list, scope: { type: 'chat_member', chat_id: g, user_id: +owner } })).ok);
   // старый бот food cost: убрать кнопку Mini App и обновить описание
   await post('setChatMenuButton', { menu_button: { type: 'commands' } });
   await post('setMyDescription', { description: 'Учёт бара ZAMES: приход, списание, перемещения на кухню/в пиццерию/в кондитерскую, продажи по фото iiko, остатки и фудкост. Добавьте в рабочую группу и сделайте админом.' });
@@ -32,5 +42,5 @@ export default async function handler(req, res) {
   const me = await post('getMe', {});
   await new Promise(r => setTimeout(r, 1500));
   const info = (await post('getWebhookInfo', {})).result || {};
-  res.status(200).json({ version: 'v-photo-fast', tg_last_error: info.last_error_message || 'нет', tg_last_error_date: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null, tg_pending: info.pending_update_count, tg_url: info.url, bot: me.result?.username, webhook: hook.ok ? 'подключён' : hook, redis: db, gemini, commands: cmds.ok });
+  res.status(200).json({ version: 'v-stealth', tg_last_error: info.last_error_message || 'нет', tg_last_error_date: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null, tg_pending: info.pending_update_count, tg_url: info.url, bot: me.result?.username, webhook: hook.ok ? 'подключён' : hook, redis: db, gemini, commands: cmds.ok, owner_menu_in_group: ownerMenu });
 }

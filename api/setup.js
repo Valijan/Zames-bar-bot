@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   const hook = await post('setWebhook', {
     url: `https://${req.headers.host}/api/telegram`,
     secret_token: process.env.WEBHOOK_SECRET || undefined,
-    allowed_updates: ['message'], drop_pending_updates: true,
+    allowed_updates: ['message'], drop_pending_updates: true, max_connections: 1, // по одному сообщению: пересылка сотен сообщений не перепутает остатки
   });
   const list = [
     ['problems', 'Что бот не понял'], ['fix', 'Исправить: /fix 3 = Молоко'], ['skip', 'Убрать из /problems'], ['log', 'Последние записи'],

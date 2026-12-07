@@ -1,0 +1,28 @@
+// Реальные сообщения из /problems (07.12)
+import { handleUpdate } from '../lib/bot.js';
+import { sent } from '../lib/telegram.js';
+import { products, opsBetween } from '../lib/store.js';
+import { parseItems } from '../lib/parse.js';
+process.env.QUIET = '0';
+let id = 1;
+const P = { id: 7, type: 'private' }, G = { id: -100, type: 'supergroup' };
+const send = async (text, topic) => { const b = sent.length; await handleUpdate({ message: { message_id: id++, chat: topic ? G : P, from: { id: 7, first_name: 'ZXC' }, text, ...(topic ? { is_topic_message: true, message_thread_id: topic.length, reply_to_message: { forum_topic_created: { name: topic } } } : {}) } }); return sent.slice(b).map(x => x.text || '').join('\n'); };
+const ok = (c, m) => { if (!c) { console.error('❌', m); process.exitCode = 1; } else console.log('✔', m); };
+await send('/start');
+let o = await send('Ананас кокос апельсин 2 шт\nМалина персик 1 шт\nМалина маракуйя 1 шт', 'Приход');
+let p = await products();
+ok(p['Концентрат Ананас-кокос-апельсин'].stock === 2000 && p['Концентрат малина-персик'].stock === 1000 && p['Концентрат Малина-маракуйя-лайм'].stock === 1000 && !(p['Малина с/м'].stock > 0), 'концентраты в шт → 1 л, «малина маракуйя» → Малина-маракуйя-лайм, не малина с/м');
+o = await send('Ананас кокос апельсин - Сироп 1 шт', 'Приход');
+p = await products();
+ok(!(p['Сироп апельсин'].stock > 0) && p['Концентрат Ананас-кокос-апельсин'].stock === 2000, '«… - Сироп» — не сироп апельсин и не концентрат');
+const r = parseItems('01.12.26.\n02.12.26.\nЛайм 45 нр\n04.12.26.\nНастройки помола:75 гр\n05.12.26.\nАпельсин 80 нр', false);
+ok(r.bad.length === 0 && r.items.length === 3 && r.items[0].date === '02.12.26' && r.items[1].qty === 75 && /помол/.test(r.items[1].reason) && r.items[2].date === '05.12.26', 'строки-даты «02.12.26.», «нр» = гр, «помола:75 гр»');
+o = await send('Перемещение молоко на кухню 12 шт');
+p = await products();
+ok(/Перемещение → Кухня/.test(o) && p['Молоко'].stock === -12000, '«Перемещение молоко на кухню 12 шт» одной строкой');
+o = await send('Еспрессо 2', 'Списание');
+p = await products();
+ok(/по техкарте/.test(o) && p['Кофе молотый'].stock === -20, '«Еспрессо 2» — списано по техкарте (кофе 20 г)');
+o = await send('Приход\n02.12.2026.\nМята 100 г');
+const ops = await opsBetween('2026-12-02', '2026-12-02');
+ok(ops.some(op => op.items.some(i => i.p === 'Мята')), 'дата отдельной строкой «02.12.2026.» — запись на 02.12');

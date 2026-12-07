@@ -47,3 +47,25 @@ p = await products();
 ok(p['Молоко'].stock === -4000 && p['Лимон'].stock === lemon - 500, 'латиница: «Moloko 1 l», «Limon 500 gr»');
 l = await send('/skip все', P);
 ok(/очищен/.test(txt(l)), '/skip все');
+
+// ---- старые ошибки (формат до обновления) → /fix все ----
+const { redis } = await import('../lib/redis.js');
+p = await products();
+const milk0 = p['Молоко'].stock, lem0 = p['Лимон'].stock;
+// частично записанное сообщение: лимон записался, «Малакоо» — нет (старый бот сохранил только текст)
+await send('Лимон 200 г\nМлко 2 л', G, 'Списание', MATE, 'Камрон');
+await send('/skip все', P); // убрать новую запись, оставить имитацию старой
+await redis('RPUSH', `problems:${G.id}`, JSON.stringify({ t: Date.now(), who: 'Камрон', text: 'Списание: не нашёл Млко ' }));
+// целиком не записанное старое
+await redis('RPUSH', `problems:${G.id}`, JSON.stringify({ t: Date.now() - 86400000 * 3, who: 'Камрон', text: 'Списание: не нашёл продукты Шокалад' }));
+l = await send('/problems', P);
+ok(/Млко/.test(txt(l)) && /количества нет/.test(txt(l)), 'старые записи видны в /problems');
+await send('/alias млко = Молоко', P);
+l = await send('/fix все', P); 
+p = await products();
+ok(p['Молоко'].stock === milk0 - 2000 && p['Лимон'].stock === lem0 - 200, '/fix все: старая запись проведена: 2 л, лимон не задвоен');
+ok(/Осталось 1/.test(txt(l)), 'без количества — осталось в списке');
+// вставка истории: уже записанное не задваивается, новое вносится
+l = await send('Камрон, [07 дек. 2026 в 10:00]\nЛимон 200 г\nМлко 2 л\n\nКамрон, [07 дек. 2026 в 11:00]\nСписание\nМолоко 1 л', P);
+p = await products();
+ok(p['Молоко'].stock === milk0 - 3000 && p['Лимон'].stock === lem0 - 200, 'вставка истории: записанное пропущено, новое внесено');

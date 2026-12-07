@@ -2,6 +2,7 @@
 import { TOKEN } from '../lib/telegram.js';
 import { redis } from '../lib/redis.js';
 import { listModels } from '../lib/vision.js';
+import { applyMenus } from '../lib/selfsetup.js';
 
 export default async function handler(req, res) {
   const key = new URL(req.url, 'http://x').searchParams.get('key');
@@ -19,22 +20,7 @@ export default async function handler(req, res) {
     secret_token: process.env.WEBHOOK_SECRET || undefined,
     allowed_updates: ['message'], drop_pending_updates: true, max_connections: 1, // по одному сообщению: пересылка сотен сообщений не перепутает остатки
   });
-  const list = [
-    ['problems', 'Что бот не понял'], ['fix', 'Исправить: /fix 3 = Молоко'], ['skip', 'Убрать из /problems'], ['log', 'Последние записи'],
-    ['day', 'Отчёт за день'], ['month', 'Продажи за месяц'], ['order', 'Что заказать'], ['supplier', 'Фирмы и их продукты'], ['prices', 'Цены поставщиков'], ['calc', 'Цена новой позиции'], ['dept', 'Склады цехов'], ['shifts', 'Смены и недостачи'], ['shift', 'Кто на смене'], ['sheet', 'Google Таблица'], ['import', 'Загрузить старые сообщения'], ['del', 'Удалить записи по номерам из /log'], ['trash', 'Удалённые записи'], ['restore', 'Вернуть удалённую запись'], ['pack', 'Фасовка: /pack Молоко 1 л'], ['reset', 'Начать учёт с нуля'], ['stock', 'Остатки'], ['report', 'Отчёт: /report 16.11-20.11'], ['foodcost', 'Фудкост по позициям'],
-    ['tk', 'Техкарта: /tk ассам'], ['done', 'Внести продажи из фото'], ['cancel', 'Сбросить черновик продаж'],
-    ['price', 'Цена: /price Молоко 1 л 12000'], ['alias', 'Синоним продукта'], ['undo', 'Отменить мою последнюю операцию'],
-    ['topic', 'Назначить тип теме'], ['id', 'id чата'], ['help', 'Как пользоваться'],
-  ].map(([command, description]) => ({ command, description }));
-  // Скрытый режим: в группах меню «/» пустое (участники не видят команд бота), в личке — полное,
-  // а владельцу в рабочей группе — тоже полное (видит только он).
-  await post('deleteMyCommands', {});
-  await post('deleteMyCommands', { scope: { type: 'all_group_chats' } });
-  const cmds = await post('setMyCommands', { commands: list, scope: { type: 'all_private_chats' } });
-  const owner = await redis('GET', 'owner').catch(() => null);
-  const groups = (process.env.ALLOWED_CHATS || '').split(',').map(x => x.trim()).filter(x => x.startsWith('-'));
-  const ownerMenu = [];
-  for (const g of groups) if (owner) ownerMenu.push((await post('setMyCommands', { commands: list, scope: { type: 'chat_member', chat_id: g, user_id: +owner } })).ok);
+  const { cmds, ownerMenu } = await applyMenus(post);
   // старый бот food cost: убрать кнопку Mini App и обновить описание
   await post('setChatMenuButton', { menu_button: { type: 'commands' } });
   await post('setMyDescription', { description: 'Учёт бара ZAMES: приход, списание, перемещения на кухню/в пиццерию/в кондитерскую, продажи по фото iiko, остатки и фудкост. Добавьте в рабочую группу и сделайте админом.' });
